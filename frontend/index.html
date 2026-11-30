@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catálogo de Películas - FastAPI</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎬 Catálogo de Películas</h1>
+            <p>API con FastAPI + SQLAlchemy + JWT</p>
+        </header>
+
+        <!-- Sección de autenticación -->
+        <section class="card" id="auth-section">
+            <h2>Iniciar sesión</h2>
+            <form id="login-form">
+                <input type="email" id="login-email" placeholder="correo@ejemplo.com" required>
+                <input type="password" id="login-password" placeholder="Contraseña" required>
+                <button type="submit">Obtener token JWT</button>
+            </form>
+            <div id="login-msg"></div>
+            <div id="token-display" class="token-box" style="display:none;">
+                <strong>Token:</strong> <span id="token-value"></span>
+                <button id="logout-btn" type="button">Cerrar sesión</button>
+            </div>
+        </section>
+
+        <!-- Sección CRUD -->
+        <section class="card" id="crud-section" style="display:none;">
+            <h2>Gestión de Películas</h2>
+
+            <!-- Listar todas -->
+            <div class="crud-group">
+                <h3>Todas las películas</h3>
+                <button id="list-btn" type="button">Listar películas</button>
+                <div id="movies-list"></div>
+            </div>
+
+            <!-- Crear -->
+            <div class="crud-group">
+                <h3>Registrar película</h3>
+                <form id="create-form">
+                    <input type="text" id="create-title" placeholder="Título" required>
+                    <input type="text" id="create-overview" placeholder="Descripción" required>
+                    <input type="number" id="create-year" placeholder="Año" required>
+                    <input type="number" id="create-rating" step="0.1" min="1" max="10" placeholder="Calificación (1-10)" required>
+                    <input type="text" id="create-category" placeholder="Categoría" required>
+                    <button type="submit">Crear película</button>
+                </form>
+                <div id="create-msg"></div>
+            </div>
+
+            <!-- Consultar por ID -->
+            <div class="crud-group">
+                <h3>Consultar por ID</h3>
+                <form id="get-form">
+                    <input type="number" id="get-id" placeholder="ID de la película" required>
+                    <button type="submit">Buscar</button>
+                </form>
+                <div id="get-result"></div>
+            </div>
+
+            <!-- Filtrar por categoría -->
+            <div class="crud-group">
+                <h3>Filtrar por categoría</h3>
+                <form id="category-form">
+                    <input type="text" id="category-name" placeholder="Categoría (ej: Crimen)" required>
+                    <button type="submit">Filtrar</button>
+                </form>
+                <div id="category-result"></div>
+            </div>
+
+            <!-- Actualizar -->
+            <div class="crud-group">
+                <h3>Actualizar película</h3>
+                <form id="update-form">
+                    <input type="number" id="update-id" placeholder="ID" required>
+                    <input type="text" id="update-title" placeholder="Nuevo título" required>
+                    <input type="text" id="update-overview" placeholder="Nueva descripción" required>
+                    <input type="number" id="update-year" placeholder="Nuevo año" required>
+                    <input type="number" id="update-rating" step="0.1" min="1" max="10" placeholder="Nueva calificación" required>
+                    <input type="text" id="update-category" placeholder="Nueva categoría" required>
+                    <button type="submit">Actualizar</button>
+                </form>
+                <div id="update-msg"></div>
+            </div>
+
+            <!-- Eliminar -->
+            <div class="crud-group">
+                <h3>Eliminar película</h3>
+                <form id="delete-form">
+                    <input type="number" id="delete-id" placeholder="ID a eliminar" required>
+                    <button type="submit">Eliminar</button>
+                </form>
+                <div id="delete-msg"></div>
+            </div>
+        </section>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
