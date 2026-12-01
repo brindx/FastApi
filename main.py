@@ -1,15 +1,42 @@
-from fastapi import FastAPI, Body, Path, Query, Depends, Request, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse
+import os
+from pathlib import Path as FilePath
+
+from fastapi import FastAPI, Path, Query, Depends, Request, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPBearer
+from fastapi.staticfiles import StaticFiles
 from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from typing import Optional, List
+from typing import Optional
+from jwt import InvalidTokenError
 from user_jwt import createToken, validateToken
 from db.database import Session, engine, Base
 from models.movie import Movie as MovieModel
 from sqlalchemy import select
 
+
+APP_ENV = os.getenv("APP_ENV", "development")
+LOGIN_EMAIL = os.getenv("LOGIN_EMAIL", "carlos@gmail.com")
+LOGIN_PASSWORD = os.getenv("LOGIN_PASSWORD", "123456")
+if APP_ENV == "production" and (
+    not os.getenv("JWT_SECRET")
+    or not os.getenv("LOGIN_EMAIL")
+    or not os.getenv("LOGIN_PASSWORD")
+):
+    raise RuntimeError(
+        "JWT_SECRET, LOGIN_EMAIL, and LOGIN_PASSWORD are required in production"
+    )
+
+FRONTEND_DIR = FilePath(__file__).parent / "frontend"
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ORIGINS",
+        "http://127.0.0.1:4000,http://localhost:4000",
+    ).split(",")
+    if origin.strip()
+]
 
 app = FastAPI(
     title='Aprendiendo FastAPi',
@@ -21,15 +48,16 @@ app = FastAPI(
 # Habilitar CORS para permitir consumo desde frontend desplegado en otro origen
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
 # Crear las tablas en la base de datos (ORM SQLAlchemy)
 Base.metadata.create_all(bind=engine)
+app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 
 
 # Schema Pydantic para request / response
@@ -60,15 +88,33 @@ class User(BaseModel):
 
 
 class BearerJWT(HTTPBearer):
+    def __init__(self):
+        super().__init__(auto_error=False)
+
     async def __call__(self, request: Request):
         auth = await super().__call__(request)
 
-        data = validateToken(auth.credentials)
-
-        if data['email'] != 'carlos@gmail.com':
+        if not auth:
             raise HTTPException(
-                status_code=403,
-                detail='Credenciales no son validas'
+                status_code=401,
+                detail='Se requiere autenticacion Bearer',
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+        try:
+            data = validateToken(auth.credentials)
+        except InvalidTokenError as exc:
+            raise HTTPException(
+                status_code=401,
+                detail='Token invalido o expirado',
+                headers={"WWW-Authenticate": "Bearer"},
+            ) from exc
+
+        if data.get('email') != LOGIN_EMAIL:
+            raise HTTPException(
+                status_code=401,
+                detail='Credenciales no son validas',
+                headers={"WWW-Authenticate": "Bearer"},
             )
 
         return data
@@ -76,7 +122,7 @@ class BearerJWT(HTTPBearer):
 
 @app.get("/", tags=['inicio'])
 def read_root():
-    return HTMLResponse('<h2>Hola mundo!</h2>')
+    return FileResponse(FRONTEND_DIR / "index.html")
 
 
 @app.get(
@@ -91,7 +137,12 @@ def get_movies():
     return JSONResponse(content=jsonable_encoder(data))
 
 
-@app.get('/movies/{id}', tags=['Movies'], status_code=200)
+@app.get(
+    '/movies/{id}',
+    tags=['Movies'],
+    status_code=200,
+    dependencies=[Depends(BearerJWT())],
+)
 def get_movie(id: int = Path(ge=1, le=100)):
     db = Session()
     data = db.execute(
@@ -99,11 +150,18 @@ def get_movie(id: int = Path(ge=1, le=100)):
     ).scalars().first()
     db.close()
     if not data:
-        return []
+        raise HTTPException(
+            status_code=404,
+            detail='No se encontro la pelicula',
+        )
     return JSONResponse(content=jsonable_encoder(data))
 
 
-@app.get('/movies/', tags=['Movies'])
+@app.get(
+    '/movies/',
+    tags=['Movies'],
+    dependencies=[Depends(BearerJWT())],
+)
 def get_movies_by_category(
     category: str = Query(min_length=3, max_length=15)
 ):
@@ -115,7 +173,12 @@ def get_movies_by_category(
     return JSONResponse(content=jsonable_encoder(data))
 
 
-@app.post('/movies', tags=['Movies'], status_code=201)
+@app.post(
+    '/movies',
+    tags=['Movies'],
+    status_code=201,
+    dependencies=[Depends(BearerJWT())],
+)
 def create_movie(movie: Movie):
     db = Session()
     new_movie = MovieModel(
@@ -139,7 +202,12 @@ def create_movie(movie: Movie):
     )
 
 
-@app.put('/movies/{id}', tags=['Movies'], status_code=200)
+@app.put(
+    '/movies/{id}',
+    tags=['Movies'],
+    status_code=200,
+    dependencies=[Depends(BearerJWT())],
+)
 def update_movie(id: int, movie: Movie):
     db = Session()
     data = db.execute(
@@ -169,7 +237,12 @@ def update_movie(id: int, movie: Movie):
     )
 
 
-@app.delete('/movies/{id}', tags=['Movies'], status_code=200)
+@app.delete(
+    '/movies/{id}',
+    tags=['Movies'],
+    status_code=200,
+    dependencies=[Depends(BearerJWT())],
+)
 def delete_movie(id: int):
     db = Session()
     data = db.execute(
@@ -196,11 +269,15 @@ def delete_movie(id: int):
 
 @app.post('/login', tags=['authentication'])
 def login(user: User):
-    if user.email == 'carlos@gmail.com' and user.password == '123456':
-        token = createToken(user.model_dump())
+    if user.email == LOGIN_EMAIL and user.password == LOGIN_PASSWORD:
+        token = createToken({"email": user.email})
 
         return JSONResponse(
             content={
                 'token': token
             }
         )
+    raise HTTPException(
+        status_code=401,
+        detail='Correo o contrasena incorrectos',
+    )

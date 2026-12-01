@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Catálogo de Películas - FastAPI</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>🎬 Catálogo de Películas</h1>
+            <h1>Catálogo de Películas</h1>
             <p>API con FastAPI + SQLAlchemy + JWT</p>
         </header>
 
@@ -23,7 +23,7 @@
             </form>
             <div id="login-msg"></div>
             <div id="token-display" class="token-box" style="display:none;">
-                <strong>Token:</strong> <span id="token-value"></span>
+                <strong>Token JWT:</strong> <span id="token-value"></span>
                 <button id="logout-btn" type="button">Cerrar sesión</button>
             </div>
         </section>
@@ -43,11 +43,11 @@
             <div class="crud-group">
                 <h3>Registrar película</h3>
                 <form id="create-form">
-                    <input type="text" id="create-title" placeholder="Título" required>
-                    <input type="text" id="create-overview" placeholder="Descripción" required>
+                    <input type="text" id="create-title" placeholder="Título" minlength="5" maxlength="60" required>
+                    <input type="text" id="create-overview" placeholder="Descripción" minlength="15" maxlength="60" required>
                     <input type="number" id="create-year" placeholder="Año" required>
                     <input type="number" id="create-rating" step="0.1" min="1" max="10" placeholder="Calificación (1-10)" required>
-                    <input type="text" id="create-category" placeholder="Categoría" required>
+                    <input type="text" id="create-category" placeholder="Categoría" minlength="3" maxlength="15" required>
                     <button type="submit">Crear película</button>
                 </form>
                 <div id="create-msg"></div>
@@ -78,11 +78,11 @@
                 <h3>Actualizar película</h3>
                 <form id="update-form">
                     <input type="number" id="update-id" placeholder="ID" required>
-                    <input type="text" id="update-title" placeholder="Nuevo título" required>
-                    <input type="text" id="update-overview" placeholder="Nueva descripción" required>
+                    <input type="text" id="update-title" placeholder="Nuevo título" minlength="5" maxlength="60" required>
+                    <input type="text" id="update-overview" placeholder="Nueva descripción" minlength="15" maxlength="60" required>
                     <input type="number" id="update-year" placeholder="Nuevo año" required>
                     <input type="number" id="update-rating" step="0.1" min="1" max="10" placeholder="Nueva calificación" required>
-                    <input type="text" id="update-category" placeholder="Nueva categoría" required>
+                    <input type="text" id="update-category" placeholder="Nueva categoría" minlength="3" maxlength="15" required>
                     <button type="submit">Actualizar</button>
                 </form>
                 <div id="update-msg"></div>
@@ -100,6 +100,6 @@
         </section>
     </div>
 
-    <script src="script.js"></script>
+    <script src="/static/script.js"></script>
 </body>
 </html>
