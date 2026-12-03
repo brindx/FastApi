@@ -1,5 +1,4 @@
 import os
-import json
 from pathlib import Path as FilePath
 
 from fastapi import FastAPI, Path, Query, Depends, Request, HTTPException
@@ -59,30 +58,6 @@ app.add_middleware(
 # Crear las tablas en la base de datos (ORM SQLAlchemy)
 Base.metadata.create_all(bind=engine)
 
-
-def seed_movies_if_missing():
-    with open(
-        FilePath(__file__).parent / "db" / "seed_movies.json",
-        encoding="utf-8",
-    ) as seed_file:
-        seed_movies = json.load(seed_file)
-
-    db = Session()
-    try:
-        existing_ids = set(db.execute(select(MovieModel.id)).scalars().all())
-        missing_movies = [
-            MovieModel(**movie)
-            for movie in seed_movies
-            if movie["id"] not in existing_ids
-        ]
-        if missing_movies:
-            db.add_all(missing_movies)
-            db.commit()
-    finally:
-        db.close()
-
-
-seed_movies_if_missing()
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 
 
