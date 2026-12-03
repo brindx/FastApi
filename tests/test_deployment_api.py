@@ -78,6 +78,46 @@ class DeploymentApiTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("are required in production", result.stderr)
 
+    def test_seed_loads_local_movies_and_is_idempotent(self):
+        main.seed_movies_if_missing()
+        main.seed_movies_if_missing()
+
+        with self.test_session() as db:
+            movies = db.query(main.MovieModel).order_by(main.MovieModel.id).all()
+
+        self.assertEqual(
+            [(movie.id, movie.title) for movie in movies],
+            [
+                (2, "Interestelar"),
+                (3, "Interestelar"),
+                (4, "El Padrino"),
+                (5, "El Padrino"),
+            ],
+        )
+
+    def test_seed_preserves_existing_rows_and_adds_missing_local_movies(self):
+        with self.test_session() as db:
+            db.add(
+                main.MovieModel(
+                    id=2,
+                    title="Cloud edit",
+                    overview="This existing cloud movie stays intact.",
+                    year=2020,
+                    rating=7.0,
+                    category="Drama",
+                )
+            )
+            db.commit()
+
+        main.seed_movies_if_missing()
+
+        with self.test_session() as db:
+            movies = db.query(main.MovieModel).order_by(main.MovieModel.id).all()
+
+        self.assertEqual([movie.id for movie in movies], [2, 3, 4, 5])
+        self.assertEqual(movies[0].title, "Cloud edit")
+        self.assertEqual(movies[1].title, "Interestelar")
+
     def test_login_rejects_bad_credentials_and_token_excludes_password(self):
         invalid = self.client.post(
             "/login",
