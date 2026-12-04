@@ -1,3 +1,4 @@
+import hmac
 import os
 from pathlib import Path as FilePath
 
@@ -19,6 +20,8 @@ from sqlalchemy import select
 APP_ENV = os.getenv("APP_ENV", "development")
 LOGIN_EMAIL = os.getenv("LOGIN_EMAIL", "carlos@gmail.com")
 LOGIN_PASSWORD = os.getenv("LOGIN_PASSWORD", "123456")
+TEACHER_EMAIL = os.getenv("TEACHER_EMAIL")
+TEACHER_PASSWORD = os.getenv("TEACHER_PASSWORD")
 if APP_ENV == "production" and (
     not os.getenv("JWT_SECRET")
     or not os.getenv("LOGIN_EMAIL")
@@ -27,6 +30,16 @@ if APP_ENV == "production" and (
     raise RuntimeError(
         "JWT_SECRET, LOGIN_EMAIL, and LOGIN_PASSWORD are required in production"
     )
+if bool(TEACHER_EMAIL) != bool(TEACHER_PASSWORD):
+    raise RuntimeError(
+        "TEACHER_EMAIL and TEACHER_PASSWORD must be configured together"
+    )
+if TEACHER_EMAIL and TEACHER_EMAIL == LOGIN_EMAIL:
+    raise RuntimeError("The teacher account must use a different email")
+
+LOGIN_ACCOUNTS = {LOGIN_EMAIL: LOGIN_PASSWORD}
+if TEACHER_EMAIL and TEACHER_PASSWORD:
+    LOGIN_ACCOUNTS[TEACHER_EMAIL] = TEACHER_PASSWORD
 
 FRONTEND_DIR = FilePath(__file__).parent / "frontend"
 CORS_ORIGINS = [
@@ -111,7 +124,7 @@ class BearerJWT(HTTPBearer):
                 headers={"WWW-Authenticate": "Bearer"},
             ) from exc
 
-        if data.get('email') != LOGIN_EMAIL:
+        if data.get('email') not in LOGIN_ACCOUNTS:
             raise HTTPException(
                 status_code=401,
                 detail='Credenciales no son validas',
@@ -270,7 +283,8 @@ def delete_movie(id: int):
 
 @app.post('/login', tags=['authentication'])
 def login(user: User):
-    if user.email == LOGIN_EMAIL and user.password == LOGIN_PASSWORD:
+    password = LOGIN_ACCOUNTS.get(user.email)
+    if password is not None and hmac.compare_digest(user.password, password):
         token = createToken({"email": user.email})
 
         return JSONResponse(

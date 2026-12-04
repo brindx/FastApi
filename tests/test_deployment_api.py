@@ -7,6 +7,8 @@ os.environ["APP_ENV"] = "test"
 os.environ["JWT_SECRET"] = "test-secret-for-deployment-checks"
 os.environ["LOGIN_EMAIL"] = "carlos@gmail.com"
 os.environ["LOGIN_PASSWORD"] = "123456"
+os.environ["TEACHER_EMAIL"] = "teacher@example.com"
+os.environ["TEACHER_PASSWORD"] = "teacher-test-password"
 os.environ["CORS_ORIGINS"] = "http://testserver"
 
 from fastapi.testclient import TestClient
@@ -78,6 +80,42 @@ class DeploymentApiTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("are required in production", result.stderr)
 
+    def test_teacher_credentials_must_be_configured_as_a_pair(self):
+        environment = os.environ.copy()
+        environment["APP_ENV"] = "test"
+        environment.pop("TEACHER_PASSWORD", None)
+
+        result = subprocess.run(
+            [sys.executable, "-c", "import main"],
+            cwd=Path(__file__).resolve().parents[1],
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "TEACHER_EMAIL and TEACHER_PASSWORD must be configured together",
+            result.stderr,
+        )
+
+    def test_teacher_account_must_use_a_different_email(self):
+        environment = os.environ.copy()
+        environment["APP_ENV"] = "test"
+        environment["TEACHER_EMAIL"] = environment["LOGIN_EMAIL"]
+
+        result = subprocess.run(
+            [sys.executable, "-c", "import main"],
+            cwd=Path(__file__).resolve().parents[1],
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "teacher account must use a different email",
+            result.stderr,
+        )
+
 
 
     def test_login_rejects_bad_credentials_and_token_excludes_password(self):
@@ -98,6 +136,31 @@ class DeploymentApiTests(unittest.TestCase):
         )
         self.assertEqual(payload["email"], "carlos@gmail.com")
         self.assertNotIn("password", payload)
+
+    def test_teacher_account_can_login_and_use_protected_routes(self):
+        response = self.client.post(
+            "/login",
+            json={
+                "email": "teacher@example.com",
+                "password": "teacher-test-password",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+
+        headers = {
+            "Authorization": f"Bearer {response.json()['token']}"
+        }
+        movies = self.client.get("/movies", headers=headers)
+        self.assertEqual(movies.status_code, 200)
+
+        invalid = self.client.post(
+            "/login",
+            json={
+                "email": "teacher@example.com",
+                "password": "wrong-password",
+            },
+        )
+        self.assertEqual(invalid.status_code, 401)
 
     def test_all_movie_routes_require_a_valid_bearer_token(self):
         protected_requests = [
